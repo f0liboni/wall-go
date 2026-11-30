@@ -17,6 +17,7 @@ import {
   TerritoryRegion,
   WallEdge,
 } from '../engine/types';
+import { Translations } from '../utils/i18n';
 import { getPlayerTheme } from '../utils/theme';
 
 export type TurnSubPhase =
@@ -27,6 +28,7 @@ export type TurnSubPhase =
 
 interface BoardProps {
   state: GameState;
+  t: Translations;
   regions: TerritoryRegion[];
   subPhase: TurnSubPhase;
   isHumanTurn: boolean;
@@ -44,6 +46,7 @@ interface BoardProps {
 
 export const Board: React.FC<BoardProps> = ({
   state,
+  t,
   regions,
   subPhase,
   isHumanTurn,
@@ -157,7 +160,7 @@ export const Board: React.FC<BoardProps> = ({
         <div
           className={`board-grid ${isHumanTurn ? 'interactive' : 'waiting'}`}
           role="grid"
-          aria-label="Tabuleiro Wall Go 7 por 7"
+          aria-label={t.boardAria}
         >
           {gridIndices.map((gr) =>
             gridIndices.map((gc) => {
@@ -196,13 +199,13 @@ export const Board: React.FC<BoardProps> = ({
                       (!pendingMoveCoord || !sameCoord(pendingMoveCoord, coord)),
                   );
 
-                let cellBg: string | undefined;
+                let cellStyleBg: string | undefined;
                 let cellBorderColor: string | undefined;
                 let regionClass = '';
 
                 if (region?.status === 'claimed' && region.owner !== null) {
                   const t = getPlayerTheme(state.config.players, region.owner);
-                  cellBg = t.territoryBg;
+                  cellStyleBg = `linear-gradient(${t.territoryBg}, ${t.territoryBg}), linear-gradient(160deg, var(--wood-tile-light) 0%, var(--wood-tile-mid) 100%)`;
                   cellBorderColor = t.territoryBorder;
                   regionClass = 'cell-claimed';
                 } else if (region?.status === 'neutral' && state.phase !== 'setup') {
@@ -235,7 +238,7 @@ export const Board: React.FC<BoardProps> = ({
                       .filter(Boolean)
                       .join(' ')}
                     style={{
-                      backgroundColor: cellBg,
+                      backgroundImage: cellStyleBg,
                       borderColor: cellBorderColor,
                       ['--active-color' as string]: activeTheme.primary,
                       ['--active-glow' as string]: activeTheme.glow,
@@ -247,7 +250,7 @@ export const Board: React.FC<BoardProps> = ({
                       )
                     }
                     onClick={() => onCellClick(coord)}
-                    aria-label={`Casa ${COL_LABELS[col]}${ROW_LABELS[row]}`}
+                    aria-label={t.cellAria(`${COL_LABELS[col]}${ROW_LABELS[row]}`)}
                   >
                     {/* Origem fantasma quando a peça já se moveu e falta colocar parede */}
                     {isOriginalOriginOfPending && (
@@ -284,7 +287,7 @@ export const Board: React.FC<BoardProps> = ({
                       <span
                         className="stay-ring"
                         style={{ borderColor: activeTheme.bright }}
-                        title="Clique novamente para permanecer nesta casa (0 passos) e construir parede"
+                        title={t.stayTitle}
                       />
                     )}
 
@@ -366,9 +369,9 @@ export const Board: React.FC<BoardProps> = ({
                     tabIndex={isPlaceable || breakEntry ? 0 : undefined}
                     aria-label={
                       isPlaceable
-                        ? `Construir parede horizontal em ${COL_LABELS[col]}${ROW_LABELS[row]}-${ROW_LABELS[row + 1]}`
+                        ? t.placeWallHAria(`${COL_LABELS[col]}${ROW_LABELS[row]}-${ROW_LABELS[row + 1]}`)
                         : breakEntry
-                          ? 'Quebrar esta parede'
+                          ? t.breakWallAria
                           : undefined
                     }
                     onKeyDown={(e) => {
@@ -457,9 +460,9 @@ export const Board: React.FC<BoardProps> = ({
                     tabIndex={isPlaceable || breakEntry ? 0 : undefined}
                     aria-label={
                       isPlaceable
-                        ? `Construir parede vertical em ${COL_LABELS[col]}-${COL_LABELS[col + 1]}${ROW_LABELS[row]}`
+                        ? t.placeWallVAria(`${COL_LABELS[col]}-${COL_LABELS[col + 1]}${ROW_LABELS[row]}`)
                         : breakEntry
-                          ? 'Quebrar esta parede'
+                          ? t.breakWallAria
                           : undefined
                     }
                     onKeyDown={(e) => {

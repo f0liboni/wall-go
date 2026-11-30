@@ -5,22 +5,19 @@ import {
   PlayerConfig,
   SetupVariant,
 } from '../engine/types';
+import { Translations } from '../utils/i18n';
 import { PLAYER_THEMES } from '../utils/theme';
 
 interface SetupModalProps {
   currentConfig: GameConfig;
+  t: Translations;
   onStart: (config: GameConfig) => void;
   onClose: () => void;
 }
 
-const DIFFICULTY_LABELS: Record<Difficulty, string> = {
-  easy: 'Fácil',
-  medium: 'Médio',
-  hard: 'Difícil',
-};
-
 export const SetupModal: React.FC<SetupModalProps> = ({
   currentConfig,
+  t,
   onStart,
   onClose,
 }) => {
@@ -48,18 +45,18 @@ export const SetupModal: React.FC<SetupModalProps> = ({
   const selectMode = (mode: 'vs-ai' | 'local') => {
     if (mode === 'vs-ai') {
       setPlayers((prev) => [
-        { ...prev[0], name: 'Você', isAI: false },
+        { ...prev[0], name: t.defaultYou, isAI: false },
         {
           ...prev[1],
-          name: 'IA Estrategista',
+          name: t.defaultAI,
           isAI: true,
           aiDifficulty: prev[1].aiDifficulty || 'medium',
         },
       ]);
     } else {
       setPlayers((prev) => [
-        { ...prev[0], name: 'Jogador 1', isAI: false },
-        { ...prev[1], name: 'Jogador 2', isAI: false },
+        { ...prev[0], name: t.defaultPlayer1, isAI: false },
+        { ...prev[1], name: t.defaultPlayer2, isAI: false },
       ]);
     }
   };
@@ -68,8 +65,8 @@ export const SetupModal: React.FC<SetupModalProps> = ({
     e.preventDefault();
     onStart({
       players: [
-        { ...players[0], name: players[0].name.trim() || 'Jogador 1' },
-        { ...players[1], name: players[1].name.trim() || 'Jogador 2' },
+        { ...players[0], name: players[0].name.trim() || t.defaultPlayer1 },
+        { ...players[1], name: players[1].name.trim() || t.defaultPlayer2 },
       ],
       setupVariant,
       wallBreakEnabled: false,
@@ -88,46 +85,42 @@ export const SetupModal: React.FC<SetupModalProps> = ({
       >
         <div className="modal-header">
           <div>
-            <h2 id="setup-modal-title">Nova Partida (2 Jogadores)</h2>
-            <p className="modal-subtitle">
-              Escolha entre jogar contra a IA ou duelo local no mesmo dispositivo
-            </p>
+            <h2 id="setup-modal-title">{t.setupTitle}</h2>
+            <p className="modal-subtitle">{t.setupSubtitle}</p>
           </div>
           <button
             type="button"
             className="icon-btn"
             onClick={onClose}
-            aria-label="Fechar"
+            aria-label={t.close}
           >
             ✕
           </button>
         </div>
 
         <form onSubmit={handleSubmit} className="setup-form">
-          {/* Modo de jogo */}
           <div className="setup-section">
-            <span className="section-label">Modo de Jogo</span>
+            <span className="section-label">{t.gameMode}</span>
             <div className="segmented-control">
               <button
                 type="button"
                 className={isVsAI ? 'active' : ''}
                 onClick={() => selectMode('vs-ai')}
               >
-                1 vs IA
+                {t.modeVsAI}
               </button>
               <button
                 type="button"
                 className={!isVsAI ? 'active' : ''}
                 onClick={() => selectMode('local')}
               >
-                2 Jogadores (Local)
+                {t.modeLocal}
               </button>
             </div>
           </div>
 
-          {/* Participantes */}
           <div className="setup-section">
-            <span className="section-label">Jogadores (4 peças cada)</span>
+            <span className="section-label">{t.playersSection}</span>
             <div className="player-config-list">
               {players.map((p, idx) => {
                 const i = idx as 0 | 1;
@@ -138,7 +131,7 @@ export const SetupModal: React.FC<SetupModalProps> = ({
                       className="color-pip"
                       style={{
                         backgroundColor: theme.primary,
-                        boxShadow: `0 0 10px ${theme.glow}`,
+                        boxShadow: `0 0 8px ${theme.glow}`,
                       }}
                     />
                     <input
@@ -147,7 +140,7 @@ export const SetupModal: React.FC<SetupModalProps> = ({
                       maxLength={18}
                       onChange={(e) => updatePlayer(i, { name: e.target.value })}
                       className="player-name-input"
-                      aria-label={`Nome do jogador ${idx + 1}`}
+                      aria-label={t.playerNameAria(idx + 1)}
                     />
                     <button
                       type="button"
@@ -157,13 +150,15 @@ export const SetupModal: React.FC<SetupModalProps> = ({
                           isAI: !p.isAI,
                           name: !p.isAI
                             ? idx === 1
-                              ? 'IA Estrategista'
-                              : 'IA Âmbar'
-                            : `Jogador ${idx + 1}`,
+                              ? t.defaultAI
+                              : t.defaultAI1
+                            : idx === 0
+                              ? t.defaultPlayer1
+                              : t.defaultPlayer2,
                         })
                       }
                     >
-                      {p.isAI ? 'IA' : 'Humano'}
+                      {p.isAI ? t.ai : t.human}
                     </button>
                     {p.isAI && (
                       <select
@@ -174,11 +169,11 @@ export const SetupModal: React.FC<SetupModalProps> = ({
                           })
                         }
                         className="difficulty-select"
-                        aria-label={`Dificuldade da IA ${idx + 1}`}
+                        aria-label={t.aiDifficultyAria(idx + 1)}
                       >
                         {(['easy', 'medium', 'hard'] as Difficulty[]).map((d) => (
                           <option key={d} value={d}>
-                            {DIFFICULTY_LABELS[d]}
+                            {t.difficulty[d]}
                           </option>
                         ))}
                       </select>
@@ -189,33 +184,32 @@ export const SetupModal: React.FC<SetupModalProps> = ({
             </div>
           </div>
 
-          {/* Regras da partida */}
           <div className="setup-options-grid">
             <div className="setup-section">
-              <span className="section-label">Posicionamento Inicial</span>
+              <span className="section-label">{t.initialSetup}</span>
               <div className="segmented-control compact">
                 <button
                   type="button"
                   className={setupVariant === 'devils-plan' ? 'active' : ''}
                   onClick={() => setSetupVariant('devils-plan')}
                 >
-                  Devil&apos;s Plan (2 + 2)
+                  {t.setupDevilsPlan}
                 </button>
                 <button
                   type="button"
                   className={setupVariant === 'free-draft' ? 'active' : ''}
                   onClick={() => setSetupVariant('free-draft')}
                 >
-                  Livre (4 cada)
+                  {t.setupFreeDraft}
                 </button>
               </div>
             </div>
 
             <div className="setup-section">
-              <span className="section-label">Tempo por Turno</span>
+              <span className="section-label">{t.turnTimer}</span>
               <div className="segmented-control compact">
                 {[
-                  { label: 'Livre', value: null },
+                  { label: t.timerOff, value: null },
                   { label: '60s', value: 60 },
                   { label: '90s', value: 90 },
                 ].map((opt) => (
@@ -234,10 +228,10 @@ export const SetupModal: React.FC<SetupModalProps> = ({
 
           <div className="modal-actions">
             <button type="button" className="btn-secondary" onClick={onClose}>
-              Cancelar
+              {t.cancel}
             </button>
             <button type="submit" className="btn-primary">
-              Iniciar Partida
+              {t.startMatch}
             </button>
           </div>
         </form>

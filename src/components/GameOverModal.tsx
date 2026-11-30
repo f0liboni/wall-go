@@ -1,10 +1,12 @@
 import React from 'react';
 import { GameState, PlayerScore } from '../engine/types';
+import { Translations } from '../utils/i18n';
 import { getPlayerTheme } from '../utils/theme';
 
 interface GameOverModalProps {
   state: GameState;
   scores: PlayerScore[];
+  t: Translations;
   onRematch: () => void;
   onNewGame: () => void;
   onInspectBoard: () => void;
@@ -13,6 +15,7 @@ interface GameOverModalProps {
 export const GameOverModal: React.FC<GameOverModalProps> = ({
   state,
   scores,
+  t,
   onRematch,
   onNewGame,
   onInspectBoard,
@@ -24,7 +27,7 @@ export const GameOverModal: React.FC<GameOverModalProps> = ({
 
   const winnerNames = state.winnerIds
     .map((id) => state.config.players.find((p) => p.id === id)?.name ?? '')
-    .join(' e ');
+    .join(t.andConj);
 
   const primaryWinnerTheme = getPlayerTheme(
     state.config.players,
@@ -48,17 +51,19 @@ export const GameOverModal: React.FC<GameOverModalProps> = ({
           }}
         >
           <span className="victory-kicker">
-            {state.isDraw ? 'EMPATE PERFEITO' : 'FIM DE PARTIDA'}
+            {state.isDraw ? t.overKickerDraw : t.overKickerEnd}
           </span>
           <h2 id="gameover-title">
-            {state.isDraw ? `Empate: ${winnerNames}` : `${winnerNames} venceu!`}
+            {state.isDraw
+              ? t.overTitleDraw(winnerNames)
+              : t.overTitleWin(winnerNames)}
           </h2>
           <p className="victory-reason">
             {state.winReason === 'tiebreaker'
-              ? 'Vitória decidida no critério de desempate: maior território único contínuo.'
+              ? t.overReasonTiebreaker
               : state.winReason === 'draw'
-                ? 'Mesma pontuação total e mesmo maior território único.'
-                : `Territórios completamente selados em ${state.turnNumber} turnos.`}
+                ? t.overReasonDraw
+                : t.overReasonTerritory(state.turnNumber)}
           </p>
         </div>
 
@@ -84,23 +89,23 @@ export const GameOverModal: React.FC<GameOverModalProps> = ({
                     className="color-pip"
                     style={{
                       backgroundColor: theme.primary,
-                      boxShadow: `0 0 10px ${theme.glow}`,
+                      boxShadow: `0 0 8px ${theme.glow}`,
                     }}
                   />
                   <div>
                     <strong>{player.name}</strong>
                     <span className="score-regions">
                       {sc.regionSizes.length > 0
-                        ? `Territórios: ${sc.regionSizes.join(' + ')} (maior: ${sc.largestTerritory})`
-                        : 'Nenhum território fechado'}
+                        ? t.overRegions(sc.regionSizes, sc.largestTerritory)
+                        : t.overNoRegion}
                     </span>
                   </div>
                 </div>
                 <div className="score-row-pts">
-                  <span className="pts-big" style={{ color: theme.bright }}>
+                  <span className="pts-big" style={{ color: theme.primary }}>
                     {sc.totalSquares}
                   </span>
-                  <span className="pts-unit">casas</span>
+                  <span className="pts-unit">{t.overSquares}</span>
                 </div>
               </div>
             );
@@ -113,7 +118,7 @@ export const GameOverModal: React.FC<GameOverModalProps> = ({
             className="btn-ghost"
             onClick={onInspectBoard}
           >
-            Ver Tabuleiro
+            {t.overInspectBoard}
           </button>
           <div className="modal-actions-right">
             <button
@@ -121,14 +126,14 @@ export const GameOverModal: React.FC<GameOverModalProps> = ({
               className="btn-secondary"
               onClick={onNewGame}
             >
-              Configurar
+              {t.overConfigure}
             </button>
             <button
               type="button"
               className="btn-primary"
               onClick={onRematch}
             >
-              Revanche
+              {t.overRematch}
             </button>
           </div>
         </div>

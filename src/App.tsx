@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Board, TurnSubPhase } from './components/Board';
 import { GameOverModal } from './components/GameOverModal';
 import { RulesModal } from './components/RulesModal';
@@ -7,7 +7,6 @@ import { chooseAIInitialPlacement, chooseAITurn } from './engine/ai';
 import {
   analyzeTerritories,
   computeScores,
-  coordKey,
   getBreakableWallsForPlayer,
   getOpenAdjacentWalls,
   getPieceAt,
@@ -24,12 +23,34 @@ import {
   placeInitialPiece,
 } from './engine/game';
 import { Coord, GameConfig, GameState, Piece, WallEdge } from './engine/types';
+import {
+  Locale,
+  TRANSLATIONS,
+  detectInitialLocale,
+  formatMoveNotation,
+  localizeDefaultPlayerName,
+  saveLocale,
+} from './utils/i18n';
 import { sound } from './utils/sound';
 import { getPlayerTheme } from './utils/theme';
 
+function createLocalizedDefaultConfig(locale: Locale): GameConfig {
+  const cfg = createDefaultConfig(2, true);
+  return {
+    ...cfg,
+    players: cfg.players.map((p) => ({
+      ...p,
+      name: localizeDefaultPlayerName(p.name, locale),
+    })),
+  };
+}
+
 export const App: React.FC = () => {
+  const [locale, setLocale] = useState<Locale>(() => detectInitialLocale());
+  const t = TRANSLATIONS[locale];
+
   const [state, setState] = useState<GameState>(() =>
-    createInitialGameState(createDefaultConfig(2, true)),
+    createInitialGameState(createLocalizedDefaultConfig(detectInitialLocale())),
   );
   const [undoStack, setUndoStack] = useState<GameState[]>([]);
 
@@ -51,7 +72,26 @@ export const App: React.FC = () => {
   // Temporizador opcional
   const [secondsLeft, setSecondsLeft] = useState<number | null>(null);
 
-  const historyEndRef = useRef<HTMLDivElement | null>(null);
+  // Sincroniza <html lang> e <title> com o idioma ativo
+  useEffect(() => {
+    document.documentElement.lang = locale;
+    document.title = t.docTitle;
+  }, [locale, t.docTitle]);
+
+  const handleSwitchLocale = useCallback((nextLocale: Locale) => {
+    setLocale(nextLocale);
+    saveLocale(nextLocale);
+    setState((prev) => ({
+      ...prev,
+      config: {
+        ...prev.config,
+        players: prev.config.players.map((p) => ({
+          ...p,
+          name: localizeDefaultPlayerName(p.name, nextLocale),
+        })),
+      },
+    }));
+  }, []);
 
   const activePlayer = useMemo(() => getActivePlayer(state), [state]);
   const activeTheme = useMemo(
@@ -74,24 +114,10 @@ export const App: React.FC = () => {
     [regions, state.config.players],
   );
 
-  const boardStats = useMemo(() => {
-    let claimed = 0;
-    let contested = 0;
-    let neutral = 0;
-    for (const r of regions) {
-      if (r.status === 'claimed') claimed += r.cells.length;
-      else if (r.status === 'contested') contested += r.cells.length;
-      else neutral += r.cells.length;
-    }
-    return {
-      claimed,
-      contested,
-      neutral,
-      wallsBuilt: Object.keys(state.walls).length,
-    };
-  }, [regions, state.walls]);
+  const wallsBuilt = useMemo(() => Object.keys(state.walls).length, [state.walls]);
+  const lastMove = state.history.length > 0 ? state.history[state.history.length - 1] : null;
+  const lastMoveText = lastMove ? formatMoveNotation(lastMove, locale) : null;
 
-  // Paredes efetivas considerando eventual parede quebrada pendente
   const effectiveWalls = useMemo(() => {
     if (!pendingBrokenWall) return state.walls;
     const copy = { ...state.walls };
@@ -147,7 +173,14 @@ export const App: React.FC = () => {
       return [];
     }
     return getBreakableWallsForPlayer(activePlayer.id, state.pieces, state.walls);
-  }, [state.phase, state.pieces, state.walls, state.wallBreaksLeft, isHumanTurn, activePlayer.id]);
+  }, [
+    state.phase,
+    state.pieces,
+    state.walls,
+    state.wallBreaksLeft,
+    isHumanTurn,
+    activePlayer.id,
+  ]);
 
   const resetTurnSelection = useCallback(() => {
     setSubPhase('idle');
@@ -162,7 +195,6 @@ export const App: React.FC = () => {
       setState(next);
       resetTurnSelection();
 
-      // Verifica se houve novo território conquistado
       const prevClaimed = analyzeTerritories(prev.pieces, prev.walls)
         .filter((r) => r.status === 'claimed')
         .reduce((acc, r) => acc + r.cells.length, 0);
@@ -204,7 +236,6 @@ export const App: React.FC = () => {
   const handleUndo = useCallback(() => {
     if (undoStack.length === 0) return;
 
-    // Se houver IA na partida, volta até o turno anterior de um jogador humano
     const hasAnyAI = state.config.players.some((p) => p.isAI);
     let targetIdx = undoStack.length - 1;
     if (hasAnyAI) {
@@ -217,19 +248,26 @@ export const App: React.FC = () => {
     }
 
     const restored = undoStack[targetIdx];
-    setState(restored);
+    setState({
+      ...restored,
+      config: {
+        ...restored.config,
+        players: restored.config.players.map((p) => ({
+          ...p,
+          name: localizeDefaultPlayerName(p.name, locale),
+        })),
+      },
+    });
     setUndoStack((stack) => stack.slice(0, targetIdx));
     resetTurnSelection();
     setShowGameOverModal(false);
     setAiThinking(false);
-  }, [undoStack, state.config.players, resetTurnSelection]);
+  }, [undoStack, state.config.players, resetTurnSelection, locale]);
 
-  // Clique em uma casa do tabuleiro
   const handleCellClick = useCallback(
     (coord: Coord) => {
       if (!isHumanTurn) return;
 
-      // Fase de posicionamento inicial
       if (state.phase === 'setup') {
         if (getPieceAt(state.pieces, coord)) return;
         const next = placeInitialPiece(state, coord);
@@ -239,27 +277,18 @@ export const App: React.FC = () => {
 
       if (state.phase !== 'playing') return;
 
-      // Se estava aguardando decisão de Quebra-Parede final e não quebrou nenhuma parede ainda
-      if (state.awaitingFinalBreakDecision && !pendingBrokenWall) {
-        return;
-      }
-
-      // Passo 1: escolher peça ou destino
       if (subPhase === 'idle' || subPhase === 'selecting-destination') {
         const clickedPiece = getPieceAt(state.pieces, coord);
 
-        // Se já havia peça selecionada e clicou em um destino alcançável (incluindo a própria peça = 0 casas)
         if (subPhase === 'selecting-destination' && selectedPiece) {
           const isReachable = reachableDestinations.some((d) =>
             sameCoord(d.coord, coord),
           );
 
-          // Clicou em outra peça própria (e não tinha quebrado parede para a atual): troca seleção
           if (
             clickedPiece &&
             clickedPiece.id !== selectedPiece.id &&
-            selectablePieceIds.has(clickedPiece.id) &&
-            !pendingBrokenWall
+            selectablePieceIds.has(clickedPiece.id)
           ) {
             setSelectedPieceId(clickedPiece.id);
             sound.playPieceMove();
@@ -273,15 +302,11 @@ export const App: React.FC = () => {
             return;
           }
 
-          // Clicou fora: desseleciona (a menos que já tenha quebrado parede neste turno)
-          if (!pendingBrokenWall) {
-            setSelectedPieceId(null);
-            setSubPhase('idle');
-          }
+          setSelectedPieceId(null);
+          setSubPhase('idle');
           return;
         }
 
-        // Seleciona uma peça própria válida
         if (clickedPiece && selectablePieceIds.has(clickedPiece.id)) {
           setSelectedPieceId(clickedPiece.id);
           setSubPhase('selecting-destination');
@@ -292,7 +317,6 @@ export const App: React.FC = () => {
     [
       isHumanTurn,
       state,
-      pendingBrokenWall,
       subPhase,
       selectedPiece,
       reachableDestinations,
@@ -301,7 +325,6 @@ export const App: React.FC = () => {
     ],
   );
 
-  // Clique em uma aresta de parede (Passo 2)
   const handleWallClick = useCallback(
     (wall: WallEdge) => {
       if (
@@ -331,7 +354,6 @@ export const App: React.FC = () => {
     ],
   );
 
-  // Clique em uma parede existente para quebrar (Quebra-Parede)
   const handleBreakWallClick = useCallback(
     (piece: Piece, wall: WallEdge) => {
       if (!isHumanTurn || subPhase !== 'selecting-break-wall') return;
@@ -344,34 +366,14 @@ export const App: React.FC = () => {
     [isHumanTurn, subPhase],
   );
 
-  const handleToggleBreakMode = useCallback(() => {
-    if (subPhase === 'selecting-break-wall') {
-      setSubPhase('idle');
-    } else {
-      setSelectedPieceId(null);
-      setPendingMoveCoord(null);
-      setPendingBrokenWall(null);
-      setSubPhase('selecting-break-wall');
-    }
-  }, [subPhase]);
-
   const handleCancelMove = useCallback(() => {
     if (subPhase === 'selecting-wall') {
       setPendingMoveCoord(null);
       setSubPhase('selecting-destination');
-    } else if (pendingBrokenWall) {
-      setPendingBrokenWall(null);
-      setSelectedPieceId(null);
-      setSubPhase('idle');
     } else {
       resetTurnSelection();
     }
-  }, [subPhase, pendingBrokenWall, resetTurnSelection]);
-
-  const handleDeclineFinalBreak = useCallback(() => {
-    const next = declineFinalWallBreak(state);
-    commitState(next, state, 'decline');
-  }, [state, commitState]);
+  }, [subPhase, resetTurnSelection]);
 
   // Turno automático da IA
   useEffect(() => {
@@ -382,7 +384,7 @@ export const App: React.FC = () => {
     }
 
     setAiThinking(true);
-    const delay = state.phase === 'setup' ? 380 : 480;
+    const delay = state.phase === 'setup' ? 360 : 460;
     const timer = window.setTimeout(() => {
       if (state.phase === 'setup') {
         const coord = chooseAIInitialPlacement(state, activePlayer.aiDifficulty);
@@ -394,7 +396,6 @@ export const App: React.FC = () => {
           const next = declineFinalWallBreak(state);
           commitState(next, state, 'decline');
         } else {
-          if (action.brokenWall) sound.playWallBreak();
           const next = executeTurn(state, action);
           commitState(next, state, 'wall');
         }
@@ -434,7 +435,6 @@ export const App: React.FC = () => {
     activePlayer.isAI,
   ]);
 
-  // Quando o tempo do turno esgota, executa uma jogada automática válida
   useEffect(() => {
     if (secondsLeft !== 0 || !isHumanTurn || state.phase === 'gameover') return;
     if (state.phase === 'setup') {
@@ -450,7 +450,7 @@ export const App: React.FC = () => {
     }
   }, [secondsLeft, isHumanTurn, state, commitState]);
 
-  // Atalhos de teclado (Esc para voltar/cancelar, R para regras)
+  // Atalhos de teclado
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (
@@ -473,11 +473,6 @@ export const App: React.FC = () => {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [showSetupModal, showRulesModal, showGameOverModal, handleCancelMove]);
 
-  // Auto-scroll do histórico
-  useEffect(() => {
-    historyEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-  }, [state.history.length]);
-
   const toggleSound = () => {
     setSoundEnabled((prev) => {
       sound.enabled = !prev;
@@ -485,77 +480,53 @@ export const App: React.FC = () => {
     });
   };
 
-  // Mensagem clara do passo atual acima do tabuleiro
   const statusBanner = useMemo(() => {
     if (state.phase === 'gameover') {
       const names = state.winnerIds
         .map((id) => state.config.players.find((p) => p.id === id)?.name)
-        .join(' e ');
+        .join(t.andConj);
       return {
-        stepTag: 'ENCERRADO',
-        text: state.isDraw ? `Empate entre ${names}` : `Vitória de ${names}!`,
+        tag: t.tagEnd,
+        text: state.isDraw ? t.msgDraw(names) : t.msgWin(names),
       };
     }
 
     if (aiThinking || activePlayer.isAI) {
       return {
-        stepTag: state.phase === 'setup' ? 'POSICIONAMENTO' : `TURNO ${state.turnNumber}`,
-        text: `${activePlayer.name} está calculando a jogada…`,
+        tag: state.phase === 'setup' ? t.tagStart : t.tagTurn(state.turnNumber),
+        text: t.msgThinking(activePlayer.name),
       };
     }
 
     if (state.phase === 'setup') {
-      const remaining = state.setupQueue.length - state.setupIndex;
       return {
-        stepTag: `POSICIONAMENTO (${state.setupIndex + 1}/${state.setupQueue.length})`,
-        text: `${activePlayer.name}: escolha uma casa livre para sua peça (${remaining} restante${remaining > 1 ? 's' : ''})`,
-      };
-    }
-
-    if (state.awaitingFinalBreakDecision && !pendingBrokenWall) {
-      return {
-        stepTag: 'TERRITÓRIOS SELADOS',
-        text: `${activePlayer.name}: deseja usar seu Quebra-Parede ou encerrar a partida?`,
-      };
-    }
-
-    if (subPhase === 'selecting-break-wall') {
-      return {
-        stepTag: 'QUEBRA-PAREDE',
-        text: 'Clique em uma parede destacada adjacente a uma de suas peças para destruí-la',
+        tag: t.tagPlace(state.setupIndex + 1, state.setupQueue.length),
+        text: t.msgPlacePiece(activePlayer.name),
       };
     }
 
     if (subPhase === 'selecting-wall') {
       return {
-        stepTag: 'PASSO 2 DE 2',
-        text: 'Construa uma parede em uma das arestas iluminadas ao redor da peça',
+        tag: t.tagStep2,
+        text: t.msgBuildWall,
       };
     }
 
     if (subPhase === 'selecting-destination') {
       return {
-        stepTag: 'PASSO 1 DE 2',
-        text: 'Mova 1 ou 2 casas — ou clique na própria peça para ficar parado e murar',
+        tag: t.tagStep1,
+        text: t.msgMovePiece,
       };
     }
 
     return {
-      stepTag: `TURNO ${state.turnNumber}`,
-      text: `${activePlayer.name}: selecione uma de suas peças para mover`,
+      tag: t.tagTurn(state.turnNumber),
+      text: t.msgSelectPiece(activePlayer.name),
     };
-  }, [state, activePlayer, aiThinking, subPhase, pendingBrokenWall]);
-
-  const canOfferWallBreak =
-    state.phase === 'playing' &&
-    isHumanTurn &&
-    state.wallBreaksLeft[activePlayer.id] > 0 &&
-    breakableWalls.length > 0 &&
-    !pendingBrokenWall;
+  }, [state, activePlayer, aiThinking, subPhase, t]);
 
   return (
     <div className="app-shell">
-      {/* Cabeçalho minimalista */}
       <header className="top-bar">
         <div className="brand">
           <div className="brand-mark" aria-hidden="true">
@@ -564,51 +535,67 @@ export const App: React.FC = () => {
             <span />
             <span />
           </div>
-          <div>
-            <h1>WALL GO</h1>
-            <span className="brand-sub">Estratégia de Território 7×7</span>
-          </div>
+          <h1>WALL GO</h1>
         </div>
 
         <div className="top-actions">
           <button
             type="button"
-            className="btn-header btn-accent"
+            className="btn-top"
+            disabled={undoStack.length === 0 || aiThinking}
+            onClick={handleUndo}
+            title={t.undoTitle}
+          >
+            ↶ <span className="btn-label">{t.undo}</span>
+          </button>
+          <button
+            type="button"
+            className="btn-top"
+            onClick={handleRematch}
+            title={t.restartTitle}
+          >
+            ↻ <span className="btn-label">{t.restart}</span>
+          </button>
+          <button
+            type="button"
+            className="btn-top btn-wood-primary"
             onClick={() => setShowSetupModal(true)}
           >
-            Nova Partida
+            {t.newGame}
           </button>
           <button
             type="button"
-            className="btn-header"
+            className="btn-top"
             onClick={() => setShowRulesModal(true)}
           >
-            Regras
+            {t.rules}
           </button>
           <button
             type="button"
-            className="btn-header icon-only"
+            className="btn-top lang-pill"
+            onClick={() =>
+              handleSwitchLocale(locale === 'pt-BR' ? 'en' : 'pt-BR')
+            }
+            title={t.switchLangTitle}
+            aria-label={t.switchLangTitle}
+          >
+            {locale === 'pt-BR' ? 'PT' : 'EN'}
+          </button>
+          <button
+            type="button"
+            className="btn-top icon-only"
             onClick={toggleSound}
-            title={soundEnabled ? 'Silenciar sons' : 'Ativar sons'}
-            aria-label={soundEnabled ? 'Silenciar sons' : 'Ativar sons'}
+            title={soundEnabled ? t.mute : t.unmute}
+            aria-label={soundEnabled ? t.mute : t.unmute}
           >
             {soundEnabled ? '🔊' : '🔇'}
           </button>
         </div>
       </header>
 
-      {/* Palco principal */}
-      <main className="game-layout">
-        {/* Coluna Esquerda: Jogadores e Placar */}
-        <aside className="panel panel-players" aria-label="Jogadores e pontuação">
-          <div className="panel-title-row">
-            <h2>Jogadores</h2>
-            <span className="mode-pill">
-              {state.config.players.some((p) => p.isAI) ? '1 vs IA' : '2P Local'}
-            </span>
-          </div>
-
-          <div className="player-cards">
+      <main className="table-stage">
+        <section className="hud-panel" aria-label="Score and turn status">
+          <div className="players-strip">
             {state.config.players.map((player) => {
               const theme = getPlayerTheme(state.config.players, player.id);
               const score = scores.find((s) => s.playerId === player.id);
@@ -617,16 +604,12 @@ export const App: React.FC = () => {
               const isWinner =
                 state.phase === 'gameover' &&
                 state.winnerIds.includes(player.id);
-              const pieceCount = state.pieces.filter(
-                (p) => p.playerId === player.id,
-              ).length;
-              const breaksLeft = state.wallBreaksLeft[player.id];
 
               return (
                 <div
                   key={player.id}
                   className={[
-                    'player-card',
+                    'player-pill',
                     isActive ? 'is-active' : '',
                     isWinner ? 'is-winner' : '',
                   ]
@@ -635,69 +618,42 @@ export const App: React.FC = () => {
                   style={{
                     ['--p-color' as string]: theme.primary,
                     ['--p-bright' as string]: theme.bright,
-                    ['--p-glow' as string]: theme.glow,
                     ['--p-bg' as string]: theme.territoryBg,
                   }}
                 >
-                  <div className="player-card-top">
-                    <div className="player-identity">
-                      <span className="player-token" />
-                      <div>
-                        <div className="player-name-line">
-                          <strong>{player.name}</strong>
-                          {player.isAI && (
-                            <span className="tag-ai">
-                              IA{' '}
-                              {player.aiDifficulty === 'easy'
-                                ? 'Fácil'
-                                : player.aiDifficulty === 'hard'
-                                  ? 'Difícil'
-                                  : 'Médio'}
-                            </span>
-                          )}
-                        </div>
-                        <span className="player-meta">
-                          {pieceCount} peça{pieceCount !== 1 ? 's' : ''}
-                          {state.config.wallBreakEnabled && (
-                            <>
-                              {' • '}
-                              {breaksLeft > 0
-                                ? '⚡ Quebra disponível'
-                                : 'Quebra usado'}
-                            </>
-                          )}
+                  <span className="player-disc" />
+                  <div className="player-info">
+                    <div className="player-title-row">
+                      <strong>{player.name}</strong>
+                      {player.isAI && (
+                        <span className="ai-chip">
+                          {t.difficulty[player.aiDifficulty]}
                         </span>
-                      </div>
+                      )}
                     </div>
-
-                    <div className="player-score-box">
-                      <span className="score-value">
-                        {score?.totalSquares ?? 0}
+                    {score && score.largestTerritory > 0 ? (
+                      <span className="player-sub">
+                        {t.largestArea(score.largestTerritory)}
                       </span>
-                      <span className="score-label">casas</span>
-                    </div>
+                    ) : (
+                      <span className="player-sub">
+                        {isActive ? t.yourTurn : t.waiting}
+                      </span>
+                    )}
+                  </div>
+                  <div className="player-pts">
+                    <span>{score?.totalSquares ?? 0}</span>
+                    <small>{t.pts}</small>
                   </div>
 
-                  {score && score.largestTerritory > 0 && (
-                    <div className="player-territory-detail">
-                      <span>Maior território: {score.largestTerritory}</span>
-                      <span>
-                        {score.regionSizes.length > 1
-                          ? `(${score.regionSizes.join(' + ')})`
-                          : ''}
-                      </span>
-                    </div>
-                  )}
-
                   {isActive && secondsLeft !== null && (
-                    <div className="timer-bar-wrap">
+                    <div className="pill-timer" aria-label={`${secondsLeft}s`}>
                       <div
-                        className={`timer-bar-fill ${secondsLeft <= 10 ? 'is-low' : ''}`}
+                        className={`pill-timer-bar ${secondsLeft <= 10 ? 'is-low' : ''}`}
                         style={{
                           width: `${(secondsLeft / (state.config.turnTimeSeconds ?? 60)) * 100}%`,
                         }}
                       />
-                      <span className="timer-text">{secondsLeft}s</span>
                     </div>
                   )}
                 </div>
@@ -705,88 +661,52 @@ export const App: React.FC = () => {
             })}
           </div>
 
-          {/* Legenda compacta */}
-          <div className="mini-legend">
-            <div className="legend-row">
-              <span className="legend-swatch swatch-claimed" />
-              <span>Território garantido (pontua)</span>
-            </div>
-            <div className="legend-row">
-              <span className="legend-swatch swatch-contested" />
-              <span>Zona em disputa</span>
-            </div>
-            <div className="legend-row">
-              <span className="legend-swatch swatch-neutral" />
-              <span>Zona neutra vazia (0 pts)</span>
-            </div>
-          </div>
-        </aside>
-
-        {/* Centro: Barra de status + Tabuleiro */}
-        <section className="board-stage">
           <div
-            className="turn-banner"
-            style={{
-              ['--active-color' as string]: activeTheme.primary,
-              ['--active-glow' as string]: activeTheme.glow,
-            }}
+            className="turn-strip"
+            style={{ ['--active-color' as string]: activeTheme.primary }}
           >
-            <div className="turn-banner-info">
-              <span className="step-badge">{statusBanner.stepTag}</span>
-              <p className="step-text">{statusBanner.text}</p>
+            <div className="turn-strip-copy">
+              <span className="turn-tag">{statusBanner.tag}</span>
+              <span className="turn-msg">{statusBanner.text}</span>
             </div>
 
-            <div className="turn-banner-actions">
-              {(subPhase === 'selecting-wall' ||
-                subPhase === 'selecting-break-wall' ||
-                pendingBrokenWall) && (
+            <div className="turn-strip-actions">
+              {subPhase === 'selecting-wall' && (
                 <button
                   type="button"
-                  className="btn-inline"
+                  className="btn-strip"
                   onClick={handleCancelMove}
                 >
-                  ← Voltar
+                  {t.back}
                 </button>
               )}
-
-              {canOfferWallBreak && subPhase !== 'selecting-wall' && (
-                <button
-                  type="button"
-                  className={`btn-inline btn-break ${subPhase === 'selecting-break-wall' ? 'is-armed' : ''}`}
-                  onClick={handleToggleBreakMode}
-                >
-                  {subPhase === 'selecting-break-wall'
-                    ? 'Cancelar Quebra'
-                    : '⚡ Quebra-Parede (1×)'}
-                </button>
-              )}
-
-              {state.awaitingFinalBreakDecision &&
-                isHumanTurn &&
-                !pendingBrokenWall && (
-                  <button
-                    type="button"
-                    className="btn-inline btn-finish"
-                    onClick={handleDeclineFinalBreak}
-                  >
-                    Encerrar e Contar Pontos
-                  </button>
-                )}
 
               {state.phase === 'gameover' && (
                 <button
                   type="button"
-                  className="btn-inline btn-finish"
+                  className="btn-strip btn-strip-accent"
                   onClick={() => setShowGameOverModal(true)}
                 >
-                  Ver Resultado
+                  {t.viewScore}
                 </button>
               )}
             </div>
           </div>
 
+          <div className="hud-meta">
+            <span>{t.wallsCount(wallsBuilt)}</span>
+            {lastMoveText && (
+              <span className="hud-last-move" title={lastMoveText}>
+                {t.lastMovePrefix} {lastMoveText}
+              </span>
+            )}
+          </div>
+        </section>
+
+        <section className="board-wrap">
           <Board
             state={state}
+            t={t}
             regions={regions}
             subPhase={subPhase}
             isHumanTurn={isHumanTurn}
@@ -802,94 +722,26 @@ export const App: React.FC = () => {
             onBreakWallClick={handleBreakWallClick}
           />
         </section>
-
-        {/* Coluna Direita: Controles, Estatísticas & Histórico */}
-        <aside className="panel panel-sidebar" aria-label="Controles e histórico">
-          <div className="sidebar-controls">
-            <button
-              type="button"
-              className="btn-control"
-              disabled={undoStack.length === 0 || aiThinking}
-              onClick={handleUndo}
-            >
-              ↶ Desfazer
-            </button>
-            <button
-              type="button"
-              className="btn-control"
-              onClick={handleRematch}
-            >
-              ↻ Reiniciar
-            </button>
-          </div>
-
-          <div className="stats-grid">
-            <div className="stat-box">
-              <span className="stat-num">{boardStats.claimed}</span>
-              <span className="stat-lbl">Garantidas</span>
-            </div>
-            <div className="stat-box">
-              <span className="stat-num">{boardStats.contested}</span>
-              <span className="stat-lbl">Em disputa</span>
-            </div>
-            <div className="stat-box">
-              <span className="stat-num">{boardStats.wallsBuilt}</span>
-              <span className="stat-lbl">Paredes</span>
-            </div>
-          </div>
-
-          <div className="history-section">
-            <div className="panel-title-row">
-              <h2>Histórico</h2>
-              <span className="history-count">{state.history.length}</span>
-            </div>
-            <div className="history-list">
-              {state.history.length === 0 ? (
-                <p className="history-empty">
-                  Nenhuma jogada ainda. Posicione suas peças para começar!
-                </p>
-              ) : (
-                state.history.map((item, idx) => {
-                  const p = state.config.players.find(
-                    (pl) => pl.id === item.playerId,
-                  );
-                  const t = getPlayerTheme(state.config.players, item.playerId);
-                  return (
-                    <div
-                      key={`${item.kind}-${idx}-${coordKey(item.to)}`}
-                      className="history-item"
-                    >
-                      <span className="history-idx">{idx + 1}.</span>
-                      <span
-                        className="history-dot"
-                        style={{ backgroundColor: t.primary }}
-                        title={p?.name}
-                      />
-                      <span className="history-notation">{item.notation}</span>
-                    </div>
-                  );
-                })
-              )}
-              <div ref={historyEndRef} />
-            </div>
-          </div>
-        </aside>
       </main>
 
       {showSetupModal && (
         <SetupModal
           currentConfig={state.config}
+          t={t}
           onStart={handleStartNewGame}
           onClose={() => setShowSetupModal(false)}
         />
       )}
 
-      {showRulesModal && <RulesModal onClose={() => setShowRulesModal(false)} />}
+      {showRulesModal && (
+        <RulesModal t={t} onClose={() => setShowRulesModal(false)} />
+      )}
 
       {showGameOverModal && state.phase === 'gameover' && (
         <GameOverModal
           state={state}
           scores={scores}
+          t={t}
           onRematch={handleRematch}
           onNewGame={() => {
             setShowGameOverModal(false);
