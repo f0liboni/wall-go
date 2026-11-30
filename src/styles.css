@@ -460,6 +460,11 @@ button {
   color: #fffaf2;
 }
 
+.view-score-btn {
+  width: 100%;
+  padding: 9px 12px;
+}
+
 .hud-meta {
   display: flex;
   flex-direction: column;
@@ -1428,24 +1433,13 @@ button {
     font-size: 1.25rem;
   }
 
-  .turn-strip {
-    padding: 8px 12px;
-  }
-
-  .turn-strip-copy {
-    flex-direction: row;
-    align-items: center;
-    gap: 8px;
-    flex-wrap: wrap;
-  }
-
   .hud-meta {
     display: none;
   }
 
   .board-shell {
-    /* Cabe 100% na tela em retrato: desconta header + placar + faixa de turno */
-    --board-size: min(calc(100dvh - 210px), calc(100vw - 28px), 680px);
+    /* Cabe 100% na tela em retrato: desconta header + placar */
+    --board-size: min(calc(100dvh - 156px), calc(100vw - 28px), 700px);
     width: var(--board-size);
     padding: 10px 14px 14px 8px;
   }

@@ -112,10 +112,6 @@ export const App: React.FC = () => {
   }, [showLangMenu]);
 
   const activePlayer = useMemo(() => getActivePlayer(state), [state]);
-  const activeTheme = useMemo(
-    () => getPlayerTheme(state.config.players, activePlayer.id),
-    [state.config.players, activePlayer.id],
-  );
   const isHumanTurn = state.phase !== 'gameover' && !activePlayer.isAI;
 
   const regions = useMemo(
@@ -252,6 +248,12 @@ export const App: React.FC = () => {
   }, [handleStartNewGame, state.config]);
 
   const handleUndo = useCallback(() => {
+    // Se já moveu a peça mas ainda não colocou a parede, volta o movimento
+    if (subPhase === 'selecting-wall') {
+      setPendingMoveCoord(null);
+      setSubPhase('selecting-destination');
+      return;
+    }
     if (undoStack.length === 0) return;
 
     const hasAnyAI = state.config.players.some((p) => p.isAI);
@@ -280,7 +282,7 @@ export const App: React.FC = () => {
     resetTurnSelection();
     setShowGameOverModal(false);
     setAiThinking(false);
-  }, [undoStack, state.config.players, resetTurnSelection, locale]);
+  }, [subPhase, undoStack, state.config.players, resetTurnSelection, locale]);
 
   const handleCellClick = useCallback(
     (coord: Coord) => {
@@ -499,50 +501,22 @@ export const App: React.FC = () => {
     });
   };
 
-  const statusBanner = useMemo(() => {
-    if (state.phase === 'gameover') {
-      const names = state.winnerIds
-        .map((id) => state.config.players.find((p) => p.id === id)?.name)
-        .join(t.andConj);
-      return {
-        tag: t.tagEnd,
-        text: state.isDraw ? t.msgDraw(names) : t.msgWin(names),
-      };
+  const getPlayerStatusLine = (
+    isActive: boolean,
+    isAI: boolean,
+    largestTerritory: number,
+  ): string => {
+    if (isActive) {
+      if (aiThinking || isAI) return t.msgThinkingShort;
+      if (state.phase === 'setup') {
+        return t.tagPlace(state.setupIndex + 1, state.setupQueue.length);
+      }
+      if (subPhase === 'selecting-wall') return t.msgBuildWallShort;
+      return t.yourTurn;
     }
-
-    if (aiThinking || activePlayer.isAI) {
-      return {
-        tag: state.phase === 'setup' ? t.tagStart : t.tagTurn(state.turnNumber),
-        text: t.msgThinking(activePlayer.name),
-      };
-    }
-
-    if (state.phase === 'setup') {
-      return {
-        tag: t.tagPlace(state.setupIndex + 1, state.setupQueue.length),
-        text: t.msgPlacePiece(activePlayer.name),
-      };
-    }
-
-    if (subPhase === 'selecting-wall') {
-      return {
-        tag: t.tagStep2,
-        text: t.msgBuildWall,
-      };
-    }
-
-    if (subPhase === 'selecting-destination') {
-      return {
-        tag: t.tagStep1,
-        text: t.msgMovePiece,
-      };
-    }
-
-    return {
-      tag: t.tagTurn(state.turnNumber),
-      text: t.msgSelectPiece(activePlayer.name),
-    };
-  }, [state, activePlayer, aiThinking, subPhase, t]);
+    if (largestTerritory > 0) return t.largestArea(largestTerritory);
+    return t.waiting;
+  };
 
   return (
     <div className="app-shell">
@@ -561,7 +535,10 @@ export const App: React.FC = () => {
           <button
             type="button"
             className="btn-top"
-            disabled={undoStack.length === 0 || aiThinking}
+            disabled={
+              (undoStack.length === 0 && subPhase !== 'selecting-wall') ||
+              aiThinking
+            }
             onClick={handleUndo}
             title={t.undoTitle}
           >
@@ -678,15 +655,13 @@ export const App: React.FC = () => {
                         </span>
                       )}
                     </div>
-                    {score && score.largestTerritory > 0 ? (
-                      <span className="player-sub">
-                        {t.largestArea(score.largestTerritory)}
-                      </span>
-                    ) : (
-                      <span className="player-sub">
-                        {isActive ? t.yourTurn : t.waiting}
-                      </span>
-                    )}
+                    <span className="player-sub">
+                      {getPlayerStatusLine(
+                        isActive,
+                        player.isAI,
+                        score?.largestTerritory ?? 0,
+                      )}
+                    </span>
                   </div>
                   <div className="player-pts">
                     <span>{score?.totalSquares ?? 0}</span>
@@ -708,37 +683,15 @@ export const App: React.FC = () => {
             })}
           </div>
 
-          <div
-            className="turn-strip"
-            style={{ ['--active-color' as string]: activeTheme.primary }}
-          >
-            <div className="turn-strip-copy">
-              <span className="turn-tag">{statusBanner.tag}</span>
-              <span className="turn-msg">{statusBanner.text}</span>
-            </div>
-
-            <div className="turn-strip-actions">
-              {subPhase === 'selecting-wall' && (
-                <button
-                  type="button"
-                  className="btn-strip"
-                  onClick={handleCancelMove}
-                >
-                  {t.back}
-                </button>
-              )}
-
-              {state.phase === 'gameover' && (
-                <button
-                  type="button"
-                  className="btn-strip btn-strip-accent"
-                  onClick={() => setShowGameOverModal(true)}
-                >
-                  {t.viewScore}
-                </button>
-              )}
-            </div>
-          </div>
+          {state.phase === 'gameover' && (
+            <button
+              type="button"
+              className="btn-top btn-wood-primary view-score-btn"
+              onClick={() => setShowGameOverModal(true)}
+            >
+              {t.viewScore}
+            </button>
+          )}
 
           <div className="hud-meta">
             <span>{t.wallsCount(wallsBuilt)}</span>

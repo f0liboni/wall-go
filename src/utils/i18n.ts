@@ -126,8 +126,10 @@ export interface Translations {
   msgDraw: (names: string) => string;
   msgWin: (names: string) => string;
   msgThinking: (name: string) => string;
+  msgThinkingShort: string;
   msgPlacePiece: (name: string) => string;
   msgBuildWall: string;
+  msgBuildWallShort: string;
   msgMovePiece: string;
   msgSelectPiece: (name: string) => string;
   // Difficulty
@@ -231,8 +233,10 @@ const PT_BR: Translations = {
   msgDraw: (names) => `Empate: ${names}`,
   msgWin: (names) => `Vitória de ${names}!`,
   msgThinking: (name) => `${name} pensando…`,
+  msgThinkingShort: 'Pensando…',
   msgPlacePiece: (name) => `${name}: toque em uma casa livre`,
   msgBuildWall: 'Coloque uma parede ao redor da peça',
+  msgBuildWallShort: 'Coloque uma parede',
   msgMovePiece: 'Mova 1–2 casas ou toque na peça para ficar parado',
   msgSelectPiece: (name) => `${name}: escolha uma peça`,
   difficulty: {
@@ -432,8 +436,10 @@ const EN: Translations = {
   msgDraw: (names) => `Draw: ${names}`,
   msgWin: (names) => `${names} wins!`,
   msgThinking: (name) => `${name} thinking…`,
+  msgThinkingShort: 'Thinking…',
   msgPlacePiece: (name) => `${name}: tap an empty square`,
   msgBuildWall: 'Place a wall adjacent to your piece',
+  msgBuildWallShort: 'Place a wall',
   msgMovePiece: 'Move 1–2 squares, or tap the piece to stay put',
   msgSelectPiece: (name) => `${name}: select a piece`,
   difficulty: {
