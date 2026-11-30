@@ -158,22 +158,28 @@ export interface Translations {
   timerOff: string;
   cancel: string;
   startMatch: string;
-  // Rules Modal
+  // Rules Guide
   rulesTitle: string;
   rulesSubtitle: string;
-  rulesGoalTitle: string;
-  rulesGoalBody: string;
-  rulesSetupTitle: string;
-  rulesSetupBody1: string;
-  rulesSetupBody2: string;
-  rulesSetupBody3: string;
-  rulesTurnTitle: string;
-  rulesTurnStep1Title: string;
-  rulesTurnStep1Body: string;
-  rulesTurnStep2Title: string;
-  rulesTurnStep2Body: string;
-  rulesEndTitle: string;
-  rulesEndBody: string;
+  rulesTabQuick: string;
+  rulesTabComplete: string;
+  rulesTabStrategy: string;
+  rulesQuickCards: {
+    badge: string;
+    title: string;
+    body: string;
+  }[];
+  rulesDiagramMoveCaption: string;
+  rulesDiagramTerritoryCaption: string;
+  rulesSections: {
+    num: string;
+    title: string;
+    items: string[];
+  }[];
+  rulesTips: {
+    title: string;
+    body: string;
+  }[];
   rulesGotIt: string;
   // Game Over Modal
   overKickerDraw: string;
@@ -258,25 +264,121 @@ const PT_BR: Translations = {
   timerOff: 'Livre',
   cancel: 'Cancelar',
   startMatch: 'Iniciar Partida',
-  rulesTitle: 'Como Jogar Wall Go',
-  rulesSubtitle: "Regras oficiais para 2 jogadores — estilo The Devil's Plan",
-  rulesGoalTitle: 'Objetivo',
-  rulesGoalBody:
-    'Cercar a maior área possível no tabuleiro 7×7 usando paredes permanentes. As bordas externas do tabuleiro já funcionam como paredes.',
-  rulesSetupTitle: 'Posicionamento Inicial',
-  rulesSetupBody1: 'Cada jogador controla 4 peças. No modo Devil\'s Plan, 2 peças de cada jogador começam nas diagonais (',
-  rulesSetupBody2: ') e as 4 restantes entram em ordem serpente (J1 → J2 → J2 → J1). No modo Livre, todas as 8 peças entram em ordem serpente.',
-  rulesSetupBody3: 'B2/F6 e F2/B6',
-  rulesTurnTitle: 'Estrutura do Turno (2 Passos Obrigatórios)',
-  rulesTurnStep1Title: 'Mover uma peça (0, 1 ou 2 casas):',
-  rulesTurnStep1Body:
-    'avance na horizontal ou vertical (inclusive em "L"). Você pode tocar novamente na própria peça para ficar parado (0 passos). Não é permitido atravessar paredes nem outras peças.',
-  rulesTurnStep2Title: 'Construir 1 parede:',
-  rulesTurnStep2Body:
-    'coloque uma parede em uma das arestas livres imediatamente adjacentes à posição final da peça movida. Paredes são permanentes e bloqueiam ambos os jogadores.',
-  rulesEndTitle: 'Fim de Jogo e Pontuação',
-  rulesEndBody:
-    'A partida termina assim que todas as peças dos dois jogadores estiverem completamente separadas por paredes. Cada área fechada contendo peças de apenas um jogador soma 1 ponto por casa. Áreas vazias são neutras (0 pontos). Em caso de empate no total, vence quem tiver o maior território único contínuo.',
+  rulesTitle: 'Regras e Guia de Wall Go',
+  rulesSubtitle:
+    'Domine o duelo de controle territorial e paredes táticas no tabuleiro 7×7',
+  rulesTabQuick: 'Início Rápido',
+  rulesTabComplete: 'Regras Completas',
+  rulesTabStrategy: 'Estratégia',
+  rulesQuickCards: [
+    {
+      badge: 'OBJETIVO',
+      title: 'Conquiste o maior território',
+      body: 'Encerre a partida controlando mais casas fechadas do que o seu adversário no tabuleiro 7×7.',
+    },
+    {
+      badge: 'PREPARAÇÃO',
+      title: '2 jogadores · 4 peças cada',
+      body: 'Posicione suas 4 peças em casas vazias (modo Devil’s Plan com 2 fixas nas diagonais + 2 livres, ou posicionamento livre em ordem serpente).',
+    },
+    {
+      badge: 'SEU TURNO',
+      title: 'Mova 0, 1 ou 2 casas e mure',
+      body: 'Ande em linha reta ou em "L" (até 2 passos) — ou permaneça na mesma casa — e finalize colocando obrigatoriamente 1 parede adjacente.',
+    },
+    {
+      badge: 'PONTUAÇÃO',
+      title: '1 ponto por casa cercada',
+      body: 'Cada área completamente isolada por paredes que contenha apenas peças suas pontua 1 ponto por casa.',
+    },
+    {
+      badge: 'VITÓRIA',
+      title: 'Separe e domine o tabuleiro',
+      body: 'A partida termina quando todas as peças dos dois jogadores estiverem isoladas em seus próprios territórios (ou sem jogadas válidas). Quem somar mais casas vence!',
+    },
+  ],
+  rulesDiagramMoveCaption: 'Movimento em até 2 casas (reto ou em "L") e parede adjacente',
+  rulesDiagramTerritoryCaption: 'Território exclusivo pontua; zona vazia é neutra (0 pts)',
+  rulesSections: [
+    {
+      num: '01',
+      title: 'Preparação do Tabuleiro',
+      items: [
+        'Disputado por 2 jogadores (Humano ou IA) em um tabuleiro de madeira 7×7 (49 casas).',
+        'Cada jogador controla 4 peças ao longo de toda a partida.',
+        'No modo Devil’s Plan, 2 peças de cada lado já começam nas diagonais (B2/F6 e F2/B6) e as 4 restantes entram em ordem serpente (J1 → J2 → J2 → J1).',
+        'No modo Livre, os jogadores alternam em ordem serpente até posicionar todas as 8 peças em casas desocupadas.',
+      ],
+    },
+    {
+      num: '02',
+      title: 'Estrutura do Turno',
+      items: [
+        'Os jogadores se alternam em turnos.',
+        'Cada turno possui dois passos obrigatórios, sempre nesta ordem: primeiro mover uma peça sua e depois erguer uma parede encostada na posição final dela.',
+        'Você não pode pular a construção da parede — colocar a parede encerra o seu turno.',
+      ],
+    },
+    {
+      num: '03',
+      title: 'Regras de Movimento',
+      items: [
+        'Escolha uma de suas peças e avance 0, 1 ou 2 casas na horizontal ou vertical.',
+        'Um movimento de 2 casas pode ser em linha reta ou em formato de "L" (uma casa em uma direção e outra perpendicular).',
+        'Ficar parado (0 casas) é permitido tocando novamente na peça selecionada, desde que exista ao menos uma aresta adjacente livre para colocar a parede.',
+        'Peças não podem atravessar paredes, sair do tabuleiro, nem passar ou parar em casas ocupadas por outra peça.',
+      ],
+    },
+    {
+      num: '04',
+      title: 'Construção de Paredes',
+      items: [
+        'A parede é encaixada no sulco entre a casa final da peça movida e uma casa adjacente (norte, sul, leste ou oeste).',
+        'As bordas externas do tabuleiro 7×7 já funcionam como paredes naturais — não se colocam paredes fora do grid.',
+        'Não é permitido sobrepor uma parede já existente.',
+        'Paredes são permanentes até o fim da partida e bloqueiam ambos os jogadores igualmente.',
+        'É totalmente legal prender peças adversárias (ou até as suas próprias) em espaços pequenos.',
+      ],
+    },
+    {
+      num: '05',
+      title: 'Pontuação e Territórios',
+      items: [
+        'Uma área completamente fechada por paredes e bordas torna-se território de um jogador quando contém apenas peças dele.',
+        'Cada casa dentro do seu território vale 1 ponto.',
+        'Ter mais de uma peça própria dentro da mesma área fechada não multiplica os pontos — cada território conta uma única vez.',
+        'Áreas fechadas sem nenhuma peça são zonas neutras e valem 0 pontos.',
+        'Atenção: ao cercar uma peça do adversário, você cria automaticamente um território para ele — faça isso apenas se a área dele for pequena!',
+      ],
+    },
+    {
+      num: '06',
+      title: 'Fim de Partida e Desempate',
+      items: [
+        'O jogo termina imediatamente quando todas as peças dos dois jogadores estiverem completamente separadas por paredes (nenhuma região em disputa restante) ou quando não houver mais jogadas legais.',
+        'Vence quem acumular o maior número total de casas em seus territórios.',
+        'Em caso de empate na soma total, o desempate oficial favorece quem possuir o maior território único contínuo. Persistindo a igualdade, a partida termina empatada.',
+      ],
+    },
+  ],
+  rulesTips: [
+    {
+      title: 'Espalhe suas peças na abertura',
+      body: 'Evite agrupar duas peças lado a lado no início. Peças bem distribuídas entre quadrantes garantem presença em mais frentes e dificultam que o oponente feche grandes blocos sozinho.',
+    },
+    {
+      title: 'Use movimentos em "L" para cortar rotas',
+      body: 'Muita gente só olha em linha reta. O passo em "L" permite contornar pontas de parede e cravar um bloqueio exatamente na garganta do território adversário.',
+    },
+    {
+      title: 'Feche o adversário pequeno, não a si mesmo',
+      body: 'Antes de fechar uma sala, conte quantas casas ela terá. Prender uma peça rival em 2 ou 3 casas costuma valer ouro, porque tira uma peça inteira dele do resto do tabuleiro.',
+    },
+    {
+      title: 'Fique de olho no desempate',
+      body: 'Se o placar estiver apertado no final, tente manter seus blocos conectados em um único grande território contínuo — ele decide empates!',
+    },
+  ],
   rulesGotIt: 'Entendi, vamos jogar!',
   overKickerDraw: 'EMPATE PERFEITO',
   overKickerEnd: 'FIM DE PARTIDA',
@@ -363,27 +465,121 @@ const EN: Translations = {
   timerOff: 'No limit',
   cancel: 'Cancel',
   startMatch: 'Start Match',
-  rulesTitle: 'How to Play Wall Go',
-  rulesSubtitle: "Official 2-player rules — inspired by The Devil's Plan",
-  rulesGoalTitle: 'Objective',
-  rulesGoalBody:
-    'Enclose the largest total territory on the 7×7 grid using permanent walls. The outer border of the board already counts as walls.',
-  rulesSetupTitle: 'Initial Placement',
-  rulesSetupBody1:
-    "Each player controls 4 pieces. In Devil's Plan mode, 2 pieces per player start diagonally (",
-  rulesSetupBody2:
-    ') and the remaining 4 are placed in snake-draft order (P1 → P2 → P2 → P1). In Free Draft mode, all 8 pieces are placed in snake-draft order.',
-  rulesSetupBody3: 'B2/F6 & F2/B6',
-  rulesTurnTitle: 'Turn Structure (2 Mandatory Steps)',
-  rulesTurnStep1Title: 'Move one piece (0, 1, or 2 squares):',
-  rulesTurnStep1Body:
-    'move orthogonally (straight or L-shape). You can tap your selected piece again to stay put (0 steps). Pieces cannot jump over walls or other pieces.',
-  rulesTurnStep2Title: 'Build 1 wall:',
-  rulesTurnStep2Body:
-    'place one wall on any open edge immediately adjacent to the moved piece’s final square. Walls are permanent and block both players.',
-  rulesEndTitle: 'Game End & Scoring',
-  rulesEndBody:
-    'The match ends as soon as all pieces of both players are completely separated by walls. Every enclosed area containing pieces of only one player scores 1 point per square. Empty areas score 0 points. If total scores tie, the player with the largest single contiguous territory wins.',
+  rulesTitle: 'Wall Go — Rules & Strategy Guide',
+  rulesSubtitle:
+    'Master 2-player territory control and tactical wall placement on a 7×7 wooden board',
+  rulesTabQuick: 'Quick Start',
+  rulesTabComplete: 'Complete Rules',
+  rulesTabStrategy: 'Strategy',
+  rulesQuickCards: [
+    {
+      badge: 'OBJECTIVE',
+      title: 'Claim the largest territory',
+      body: 'Finish the match controlling more enclosed squares than your opponent across the 7×7 board.',
+    },
+    {
+      badge: 'SETUP',
+      title: '2 players · 4 tokens each',
+      body: "Place your 4 tokens on empty squares (Devil's Plan mode with 2 diagonal starters + 2 snake-draft picks, or Free Draft for all 4).",
+    },
+    {
+      badge: 'YOUR TURN',
+      title: 'Move 0, 1, or 2 spaces & wall',
+      body: 'Move straight or in an "L" shape (up to 2 steps) — or stay on your current tile — then place 1 adjacent wall to end your turn.',
+    },
+    {
+      badge: 'SCORING',
+      title: '1 point per enclosed square',
+      body: 'Every enclosed region containing only your own token(s) scores 1 point for each tile inside it.',
+    },
+    {
+      badge: 'WINNING',
+      title: 'Separate & outscore your rival',
+      body: 'The game ends once both players’ tokens are completely separated into exclusive territories (or no legal moves remain). Most squares wins!',
+    },
+  ],
+  rulesDiagramMoveCaption: 'Up to 2-step move (straight or L-shape) + adjacent wall',
+  rulesDiagramTerritoryCaption: 'Exclusive territory scores; empty enclosed zones score 0',
+  rulesSections: [
+    {
+      num: '01',
+      title: 'Game Setup',
+      items: [
+        'Played by 2 players (Human or AI) on a 7×7 wooden grid (49 squares total).',
+        'Each player controls 4 tokens throughout the match.',
+        "In Devil's Plan mode, 2 tokens per player start diagonally (B2/F6 & F2/B6) and the remaining 4 are placed in snake-draft order (P1 → P2 → P2 → P1).",
+        'In Free Draft mode, players alternate in snake-draft order until all 8 tokens are placed on unoccupied tiles.',
+      ],
+    },
+    {
+      num: '02',
+      title: 'Turn Structure',
+      items: [
+        'Players alternate taking turns.',
+        'Every turn has two mandatory actions in exact order: first move one of your tokens, then place a wall directly adjacent to its final square.',
+        'Wall placement cannot be skipped — placing the wall completes your turn.',
+      ],
+    },
+    {
+      num: '03',
+      title: 'Movement Rules',
+      items: [
+        'Pick one of your tokens and move it 0, 1, or 2 orthogonal squares.',
+        'A 2-space move can go in a straight line (horizontally or vertically) or in an "L" shape (one square in one direction, then one square perpendicular).',
+        'A 0-space move (staying put) is allowed by tapping your selected token again, provided it has at least one open adjacent edge to build a wall.',
+        'Tokens cannot cross walls, leave the board, or pass through / land on tiles occupied by another token.',
+      ],
+    },
+    {
+      num: '04',
+      title: 'Wall Placement Rules',
+      items: [
+        'Walls fit into the groove between your moved token’s final tile and one orthogonally adjacent tile (N, S, E, or W).',
+        'The outer border of the 7×7 grid already acts as a permanent wall — walls cannot be placed along the outer edge.',
+        'Walls cannot overlap with existing walls.',
+        'Once placed, walls are permanent for the rest of the match and block both players equally.',
+        'Completely trapping an opponent’s token (or your own) in a small pocket is completely legal.',
+      ],
+    },
+    {
+      num: '05',
+      title: 'Scoring & Territories',
+      items: [
+        'An enclosed area bounded by walls and board edges becomes your territory if it contains only your token(s).',
+        'Each square inside your controlled territories counts as 1 point.',
+        'Having multiple tokens of yours inside the same enclosed area does not double the score — each territory is counted once.',
+        'Enclosed pockets with no tokens inside are neutral zones and award 0 points.',
+        'Watch out: sealing off an opponent’s token creates a territory for them — only trap them when their pocket is tiny!',
+      ],
+    },
+    {
+      num: '06',
+      title: 'Game End & Tiebreaker',
+      items: [
+        'The match ends immediately once all tokens from both players are completely separated by walls (no contested regions remain), or when no legal moves exist.',
+        'The player with the highest total territory score wins.',
+        'If total scores tie, the official tiebreaker awards victory to the player with the largest single contiguous territory. If that also ties, the match is a draw.',
+      ],
+    },
+  ],
+  rulesTips: [
+    {
+      title: 'Spread your influence early',
+      body: 'Avoid clustering two tokens right next to each other during setup. Covering separate quadrants keeps your expansion flexible and denies easy corners to your rival.',
+    },
+    {
+      title: 'Leverage L-shaped cuts',
+      body: 'Straight lines are predictable. An L-shaped 2-step move lets you slip around a wall tip and slam a barrier right across your opponent’s main corridor.',
+    },
+    {
+      title: 'Trap rivals in tiny pockets',
+      body: 'Sealing an enemy token inside a 2- or 3-square box takes an entire piece out of the fight for the rest of the board — a massive tempo win.',
+    },
+    {
+      title: 'Play for the tiebreaker',
+      body: 'In tight endgames, keeping your squares linked as one large continuous region instead of split pockets can swing a tied match in your favor.',
+    },
+  ],
   rulesGotIt: 'Got it, let’s play!',
   overKickerDraw: 'PERFECT DRAW',
   overKickerEnd: 'MATCH COMPLETE',

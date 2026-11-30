@@ -982,12 +982,110 @@ button {
   color: var(--ink-primary);
 }
 
-/* ==================== RULES MODAL ==================== */
+/* ==================== RULES GUIDE MODAL ==================== */
+
+.modal-rules-guide {
+  max-width: 640px;
+  max-height: 88dvh;
+  overflow: hidden;
+}
+
+.rules-tabs {
+  flex-shrink: 0;
+}
+
+.rules-scroll-area {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+
+.rules-scroll-area::-webkit-scrollbar {
+  width: 6px;
+}
+
+.rules-scroll-area::-webkit-scrollbar-thumb {
+  background: rgba(94, 62, 32, 0.22);
+  border-radius: 999px;
+}
+
+.rules-quick-view {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.rules-diagrams-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.rules-diagram-card {
+  background: #f8f2e8;
+  border: 1px solid var(--border-soft);
+  border-radius: var(--radius-md);
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  text-align: center;
+}
+
+.rules-diagram-svg {
+  width: 112px;
+  height: 112px;
+}
+
+.rules-diagram-card figcaption {
+  font-size: 0.75rem;
+  line-height: 1.35;
+  color: var(--ink-secondary);
+  font-weight: 500;
+}
+
+.quick-cards-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.quick-card {
+  background: #f8f2e8;
+  border: 1px solid var(--border-soft);
+  border-radius: var(--radius-md);
+  padding: 11px 13px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.quick-badge {
+  font-family: var(--font-mono);
+  font-size: 0.65rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  color: #9a6634;
+}
+
+.quick-card h3 {
+  font-size: 0.9rem;
+  color: var(--ink-primary);
+}
+
+.quick-card p {
+  font-size: 0.81rem;
+  line-height: 1.48;
+  color: var(--ink-secondary);
+  margin-top: 2px;
+}
 
 .rules-body {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 10px;
 }
 
 .rule-block {
@@ -1005,34 +1103,67 @@ button {
   font-weight: 700;
   color: #9a6634;
   padding-top: 2px;
+  flex-shrink: 0;
 }
 
 .rule-block h3 {
-  font-size: 0.9rem;
-  margin-bottom: 3px;
+  font-size: 0.92rem;
+  margin-bottom: 5px;
   color: var(--ink-primary);
 }
 
-.rule-block p,
-.rule-block li {
-  font-size: 0.82rem;
-  line-height: 1.5;
-  color: var(--ink-secondary);
-}
-
-.rule-block ol {
-  padding-left: 18px;
+.rule-list {
+  padding-left: 16px;
   display: flex;
   flex-direction: column;
   gap: 5px;
 }
 
-.rule-block code {
+.rule-list li {
+  font-size: 0.81rem;
+  line-height: 1.48;
+  color: var(--ink-secondary);
+}
+
+.strategy-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.strategy-card {
+  background: #f8f2e8;
+  border: 1px solid var(--border-soft);
+  border-radius: var(--radius-md);
+  padding: 13px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.strategy-num {
   font-family: var(--font-mono);
-  font-size: 0.78rem;
-  background: rgba(154, 102, 52, 0.12);
-  padding: 1px 4px;
-  border-radius: 4px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: #9a6634;
+}
+
+.strategy-card h3 {
+  font-size: 0.88rem;
+  color: var(--ink-primary);
+}
+
+.strategy-card p {
+  font-size: 0.8rem;
+  line-height: 1.48;
+  color: var(--ink-secondary);
+}
+
+@media (max-width: 540px) {
+  .rules-diagrams-row,
+  .strategy-grid {
+    grid-template-columns: 1fr;
+  }
 }
 
 /* ==================== GAME OVER MODAL ==================== */
