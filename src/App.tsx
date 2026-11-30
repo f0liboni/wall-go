@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Board, TurnSubPhase } from './components/Board';
 import { GameOverModal } from './components/GameOverModal';
 import { RulesModal } from './components/RulesModal';
@@ -66,8 +66,10 @@ export const App: React.FC = () => {
   const [showSetupModal, setShowSetupModal] = useState(false);
   const [showRulesModal, setShowRulesModal] = useState(false);
   const [showGameOverModal, setShowGameOverModal] = useState(false);
+  const [showLangMenu, setShowLangMenu] = useState(false);
   const [soundEnabled, setSoundEnabled] = useState(true);
   const [aiThinking, setAiThinking] = useState(false);
+  const langMenuRef = useRef<HTMLDivElement | null>(null);
 
   // Temporizador opcional
   const [secondsLeft, setSecondsLeft] = useState<number | null>(null);
@@ -81,6 +83,7 @@ export const App: React.FC = () => {
   const handleSwitchLocale = useCallback((nextLocale: Locale) => {
     setLocale(nextLocale);
     saveLocale(nextLocale);
+    setShowLangMenu(false);
     setState((prev) => ({
       ...prev,
       config: {
@@ -92,6 +95,21 @@ export const App: React.FC = () => {
       },
     }));
   }, []);
+
+  // Fecha o dropdown de idioma ao clicar fora
+  useEffect(() => {
+    if (!showLangMenu) return;
+    const onPointerDown = (e: MouseEvent) => {
+      if (
+        langMenuRef.current &&
+        !langMenuRef.current.contains(e.target as Node)
+      ) {
+        setShowLangMenu(false);
+      }
+    };
+    window.addEventListener('mousedown', onPointerDown);
+    return () => window.removeEventListener('mousedown', onPointerDown);
+  }, [showLangMenu]);
 
   const activePlayer = useMemo(() => getActivePlayer(state), [state]);
   const activeTheme = useMemo(
@@ -461,7 +479,8 @@ export const App: React.FC = () => {
         return;
       }
       if (e.key === 'Escape') {
-        if (showSetupModal) setShowSetupModal(false);
+        if (showLangMenu) setShowLangMenu(false);
+        else if (showSetupModal) setShowSetupModal(false);
         else if (showRulesModal) setShowRulesModal(false);
         else if (showGameOverModal) setShowGameOverModal(false);
         else handleCancelMove();
@@ -471,7 +490,7 @@ export const App: React.FC = () => {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [showSetupModal, showRulesModal, showGameOverModal, handleCancelMove]);
+  }, [showLangMenu, showSetupModal, showRulesModal, showGameOverModal, handleCancelMove]);
 
   const toggleSound = () => {
     setSoundEnabled((prev) => {
@@ -570,17 +589,45 @@ export const App: React.FC = () => {
           >
             {t.rules}
           </button>
-          <button
-            type="button"
-            className="btn-top lang-pill"
-            onClick={() =>
-              handleSwitchLocale(locale === 'pt-BR' ? 'en' : 'pt-BR')
-            }
-            title={t.switchLangTitle}
-            aria-label={t.switchLangTitle}
-          >
-            {locale === 'pt-BR' ? 'PT' : 'EN'}
-          </button>
+          <div className="lang-dropdown" ref={langMenuRef}>
+            <button
+              type="button"
+              className={`btn-top lang-trigger ${showLangMenu ? 'is-open' : ''}`}
+              onClick={() => setShowLangMenu((v) => !v)}
+              title={t.switchLangTitle}
+              aria-label={t.switchLangTitle}
+              aria-haspopup="listbox"
+              aria-expanded={showLangMenu}
+            >
+              <span>{locale === 'pt-BR' ? 'PT-BR' : 'EN'}</span>
+              <span className="lang-caret" aria-hidden="true">▾</span>
+            </button>
+
+            {showLangMenu && (
+              <div className="lang-menu" role="listbox" aria-label={t.switchLangTitle}>
+                <button
+                  type="button"
+                  role="option"
+                  aria-selected={locale === 'pt-BR'}
+                  className={`lang-option ${locale === 'pt-BR' ? 'is-selected' : ''}`}
+                  onClick={() => handleSwitchLocale('pt-BR')}
+                >
+                  <span>Português (BR)</span>
+                  {locale === 'pt-BR' && <span className="lang-check">✓</span>}
+                </button>
+                <button
+                  type="button"
+                  role="option"
+                  aria-selected={locale === 'en'}
+                  className={`lang-option ${locale === 'en' ? 'is-selected' : ''}`}
+                  onClick={() => handleSwitchLocale('en')}
+                >
+                  <span>English</span>
+                  {locale === 'en' && <span className="lang-check">✓</span>}
+                </button>
+              </div>
+            )}
+          </div>
           <button
             type="button"
             className="btn-top icon-only"
