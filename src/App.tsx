@@ -3,7 +3,10 @@ import { Board, TurnSubPhase } from './components/Board';
 import { GameOverModal } from './components/GameOverModal';
 import { RulesModal } from './components/RulesModal';
 import { SetupModal } from './components/SetupModal';
-import { chooseAIInitialPlacement, chooseAITurn } from './engine/ai';
+import {
+  chooseAIInitialPlacementAsync,
+  chooseAITurnAsync,
+} from './engine/aiClient';
 import {
   analyzeTerritories,
   computeScores,
@@ -209,23 +212,22 @@ export const App: React.FC = () => {
       setState(next);
       resetTurnSelection();
 
-      const prevClaimed = analyzeTerritories(prev.pieces, prev.walls)
-        .filter((r) => r.status === 'claimed')
-        .reduce((acc, r) => acc + r.cells.length, 0);
-      const nextClaimed = analyzeTerritories(next.pieces, next.walls)
-        .filter((r) => r.status === 'claimed')
-        .reduce((acc, r) => acc + r.cells.length, 0);
-
       if (next.phase === 'gameover') {
         sound.playVictory();
         setShowGameOverModal(true);
-      } else if (nextClaimed > prevClaimed && playSoundKind === 'wall') {
+      } else if (playSoundKind === 'wall') {
+        const prevClaimed = analyzeTerritories(prev.pieces, prev.walls)
+          .filter((r) => r.status === 'claimed')
+          .reduce((acc, r) => acc + r.cells.length, 0);
+        const nextClaimed = analyzeTerritories(next.pieces, next.walls)
+          .filter((r) => r.status === 'claimed')
+          .reduce((acc, r) => acc + r.cells.length, 0);
         sound.playWallPlace();
-        setTimeout(() => sound.playTerritoryCapture(), 120);
+        if (nextClaimed > prevClaimed) {
+          setTimeout(() => sound.playTerritoryCapture(), 120);
+        }
       } else if (playSoundKind === 'place') {
         sound.playPieceMove();
-      } else if (playSoundKind === 'wall') {
-        sound.playWallPlace();
       }
     },
     [resetTurnSelection],
@@ -395,7 +397,7 @@ export const App: React.FC = () => {
     }
   }, [subPhase, resetTurnSelection]);
 
-  // Turno automático da IA
+  // Turno automático da IA (executa em Web Worker em paralelo ao delay mínimo)
   useEffect(() => {
     if (state.phase === 'gameover') return;
     if (!activePlayer.isAI) {
@@ -403,15 +405,28 @@ export const App: React.FC = () => {
       return;
     }
 
+    let cancelled = false;
     setAiThinking(true);
-    const delay = state.phase === 'setup' ? 360 : 460;
-    const timer = window.setTimeout(() => {
+    const delay = state.phase === 'setup' ? 320 : 400;
+    const minDelay = new Promise<void>((resolve) => {
+      window.setTimeout(resolve, delay);
+    });
+
+    const runAI = async () => {
       if (state.phase === 'setup') {
-        const coord = chooseAIInitialPlacement(state, activePlayer.aiDifficulty);
+        const [coord] = await Promise.all([
+          chooseAIInitialPlacementAsync(state, activePlayer.aiDifficulty),
+          minDelay,
+        ]);
+        if (cancelled) return;
         const next = placeInitialPiece(state, coord);
         commitState(next, state, 'place');
       } else {
-        const action = chooseAITurn(state, activePlayer.aiDifficulty);
+        const [action] = await Promise.all([
+          chooseAITurnAsync(state, activePlayer.aiDifficulty),
+          minDelay,
+        ]);
+        if (cancelled) return;
         if (action === null) {
           const next = declineFinalWallBreak(state);
           commitState(next, state, 'decline');
@@ -420,10 +435,16 @@ export const App: React.FC = () => {
           commitState(next, state, 'wall');
         }
       }
-      setAiThinking(false);
-    }, delay);
+      if (!cancelled) {
+        setAiThinking(false);
+      }
+    };
 
-    return () => window.clearTimeout(timer);
+    void runAI();
+
+    return () => {
+      cancelled = true;
+    };
   }, [state, activePlayer, commitState]);
 
   // Temporizador opcional por turno
@@ -457,17 +478,29 @@ export const App: React.FC = () => {
 
   useEffect(() => {
     if (secondsLeft !== 0 || !isHumanTurn || state.phase === 'gameover') return;
-    if (state.phase === 'setup') {
-      const coord = chooseAIInitialPlacement(state, 'easy');
-      commitState(placeInitialPiece(state, coord), state, 'place');
-    } else {
-      const action = chooseAITurn(state, 'easy');
-      if (action === null) {
-        commitState(declineFinalWallBreak(state), state, 'decline');
+    let cancelled = false;
+
+    const runAutoMove = async () => {
+      if (state.phase === 'setup') {
+        const coord = await chooseAIInitialPlacementAsync(state, 'easy');
+        if (cancelled) return;
+        commitState(placeInitialPiece(state, coord), state, 'place');
       } else {
-        commitState(executeTurn(state, action), state, 'wall');
+        const action = await chooseAITurnAsync(state, 'easy');
+        if (cancelled) return;
+        if (action === null) {
+          commitState(declineFinalWallBreak(state), state, 'decline');
+        } else {
+          commitState(executeTurn(state, action), state, 'wall');
+        }
       }
-    }
+    };
+
+    void runAutoMove();
+
+    return () => {
+      cancelled = true;
+    };
   }, [secondsLeft, isHumanTurn, state, commitState]);
 
   // Atalhos de teclado

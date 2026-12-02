@@ -575,8 +575,9 @@ button {
   align-items: center;
   justify-content: center;
   padding: 0;
-  transition: background-color 0.2s ease, border-color 0.2s ease, filter 0.15s ease;
+  transition: border-color 0.16s ease;
   cursor: default;
+  contain: layout style;
   box-shadow:
     inset 0 1px 1px rgba(255, 250, 238, 0.48),
     inset 0 -1px 2px rgba(112, 72, 30, 0.2);
@@ -584,11 +585,6 @@ button {
 
 .board-cell.is-clickable {
   cursor: pointer;
-}
-
-.board-cell.is-setup-target:hover {
-  filter: brightness(1.05);
-  border-color: var(--active-color);
 }
 
 /* Território conquistado: verniz suave na cor do dono sobre a madeira */
@@ -608,13 +604,20 @@ button {
 }
 
 .board-cell.is-reachable {
-  filter: brightness(1.06);
-  border-color: rgba(74, 44, 16, 0.45);
+  background-image: linear-gradient(160deg, #f5e2bf 0%, var(--wood-tile-hover) 100%);
+  border-color: rgba(74, 44, 16, 0.48);
 }
 
-.board-cell.is-reachable:hover {
-  filter: brightness(1.1);
-  border-color: var(--active-color);
+@media (hover: hover) and (pointer: fine) {
+  .board-cell.is-setup-target:hover {
+    background-image: linear-gradient(160deg, #f5e2bf 0%, var(--wood-tile-hover) 100%);
+    border-color: var(--active-color);
+  }
+
+  .board-cell.is-reachable:hover {
+    background-image: linear-gradient(160deg, #f9ebd0 0%, #f4dfb9 100%);
+    border-color: var(--active-color);
+  }
 }
 
 .board-cell.is-path {
@@ -719,6 +722,7 @@ button {
   border: 2px dashed;
   opacity: 0.85;
   animation: pulseRing 1.6s ease-in-out infinite;
+  will-change: transform, opacity;
   pointer-events: none;
 }
 
@@ -783,6 +787,7 @@ button {
   border: 1px solid rgba(255, 250, 240, 0.7);
   transition: opacity 0.14s ease, transform 0.14s ease;
   animation: wallPulse 1.35s ease-in-out infinite;
+  will-change: opacity;
 }
 
 .wall-preview-h {
@@ -1442,6 +1447,39 @@ button {
     --board-size: min(calc(100dvh - 156px), calc(100vw - 28px), 700px);
     width: var(--board-size);
     padding: 10px 14px 14px 8px;
+  }
+}
+
+/* Otimizações de GPU para tablets e dispositivos touch */
+@media (pointer: coarse), (max-width: 960px) {
+  .board-shell {
+    background-image: linear-gradient(
+      155deg,
+      var(--wood-frame-light) 0%,
+      var(--wood-frame-mid) 52%,
+      var(--wood-frame-dark) 100%
+    );
+    box-shadow: 0 10px 24px rgba(64, 38, 14, 0.24);
+  }
+
+  .board-cell {
+    background-image: linear-gradient(
+      160deg,
+      var(--wood-tile-light) 0%,
+      var(--wood-tile-mid) 100%
+    );
+    box-shadow: inset 0 1px 0 rgba(255, 250, 238, 0.35);
+  }
+
+  .game-piece {
+    box-shadow:
+      0 2px 5px rgba(56, 32, 10, 0.38),
+      inset 0 1px 2px rgba(255, 255, 255, 0.3);
+  }
+
+  .modal-backdrop {
+    backdrop-filter: none;
+    background: rgba(36, 23, 12, 0.62);
   }
 }
 

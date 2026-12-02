@@ -37,38 +37,48 @@ export function evaluatePosition(
 ): number {
   // Pré-computa matriz de bloqueios rápidos por célula (bitmask N=1, S=2, E=4, W=8)
   const blocked = new Uint8Array(CELL_COUNT);
-  for (const key of Object.keys(walls)) {
+  for (const key in walls) {
     const orient = key.charCodeAt(0); // 'h'=104, 'v'=118
-    const parts = key.split(':');
-    const r = Number(parts[1]);
-    const c = Number(parts[2]);
+    let r: number;
+    let c: number;
+    if (key.length === 5) {
+      r = key.charCodeAt(2) - 48;
+      c = key.charCodeAt(4) - 48;
+    } else {
+      const parts = key.split(':');
+      r = Number(parts[1]);
+      c = Number(parts[2]);
+    }
+    const idx = r * BOARD_SIZE + c;
     if (orient === 104) {
       // horizontal entre (r, c) e (r+1, c)
-      blocked[cellIdx(r, c)] |= 2; // S
-      blocked[cellIdx(r + 1, c)] |= 1; // N
+      blocked[idx] |= 2; // S
+      blocked[idx + BOARD_SIZE] |= 1; // N
     } else {
       // vertical entre (r, c) e (r, c+1)
-      blocked[cellIdx(r, c)] |= 4; // E
-      blocked[cellIdx(r, c + 1)] |= 8; // W
+      blocked[idx] |= 4; // E
+      blocked[idx + 1] |= 8; // W
     }
   }
 
   // Mapa célula -> playerId da peça (-1 se vazia)
   const pieceOwner = new Int8Array(CELL_COUNT).fill(-1);
-  for (const p of pieces) {
-    pieceOwner[cellIdx(p.row, p.col)] = p.playerId;
+  for (let i = 0; i < pieces.length; i++) {
+    const p = pieces[i];
+    pieceOwner[p.row * BOARD_SIZE + p.col] = p.playerId;
   }
 
-  // 1. Componentes conectados (territórios)
+  // 1. Componentes conectados (territórios) sem alocar arrays por componente
   const compId = new Int8Array(CELL_COUNT).fill(-1);
   const queue = new Int8Array(CELL_COUNT);
-  const compCells: number[][] = [];
-  const compOwnerMask: number[] = [];
+  const compSize = new Int8Array(CELL_COUNT);
+  const compOwnerMask = new Uint8Array(CELL_COUNT);
+  let numComps = 0;
 
   for (let i = 0; i < CELL_COUNT; i++) {
     if (compId[i] !== -1) continue;
-    const cid = compCells.length;
-    const cells: number[] = [];
+    const cid = numComps++;
+    let size = 0;
     let mask = 0;
     let head = 0;
     let tail = 0;
@@ -77,7 +87,7 @@ export function evaluatePosition(
 
     while (head < tail) {
       const cur = queue[head++];
-      cells.push(cur);
+      size++;
       const po = pieceOwner[cur];
       if (po !== -1) mask |= 1 << po;
 
@@ -115,19 +125,19 @@ export function evaluatePosition(
       }
     }
 
-    compCells.push(cells);
-    compOwnerMask.push(mask);
+    compSize[cid] = size;
+    compOwnerMask[cid] = mask;
   }
 
   const claimedTotal = new Int16Array(4);
   const claimedMax = new Int16Array(4);
+  const compIsContested = new Uint8Array(numComps);
   let hasContested = false;
-  const isContestedCell = new Uint8Array(CELL_COUNT);
 
-  for (let cid = 0; cid < compCells.length; cid++) {
+  for (let cid = 0; cid < numComps; cid++) {
     const mask = compOwnerMask[cid];
     if (mask === 0) continue; // neutro
-    const size = compCells[cid].length;
+    const size = compSize[cid];
     // Verifica se exatamente 1 bit está ligado (potência de 2)
     if ((mask & (mask - 1)) === 0) {
       let owner = 0;
@@ -140,8 +150,15 @@ export function evaluatePosition(
       if (size > claimedMax[owner]) claimedMax[owner] = size;
     } else {
       hasContested = true;
-      for (const idx of compCells[cid]) {
-        isContestedCell[idx] = 1;
+      compIsContested[cid] = 1;
+    }
+  }
+
+  const isContestedCell = new Uint8Array(CELL_COUNT);
+  if (hasContested) {
+    for (let i = 0; i < CELL_COUNT; i++) {
+      if (compIsContested[compId[i]]) {
+        isContestedCell[i] = 1;
       }
     }
   }
@@ -185,29 +202,58 @@ export function evaluatePosition(
 
   while (vHead < vTail) {
     const cur = queue[vHead++];
-    const curD = dist[cur];
+    const nextD = dist[cur] + 1;
     const curO = vorOwner[cur];
     const r = (cur / BOARD_SIZE) | 0;
     const c = cur % BOARD_SIZE;
     const b = blocked[cur];
 
-    const neighbors: number[] = [];
-    if (r > 0 && !(b & 1)) neighbors.push(cur - BOARD_SIZE);
-    if (r < BOARD_SIZE - 1 && !(b & 2)) neighbors.push(cur + BOARD_SIZE);
-    if (c < BOARD_SIZE - 1 && !(b & 4)) neighbors.push(cur + 1);
-    if (c > 0 && !(b & 8)) neighbors.push(cur - 1);
-
-    for (let k = 0; k < neighbors.length; k++) {
-      const n = neighbors[k];
-      if (!isContestedCell[n]) continue;
-      // Não atravessa células com peças adversárias na distância > 0
-      const nextD = curD + 1;
-      if (dist[n] > nextD) {
-        dist[n] = nextD;
-        vorOwner[n] = curO;
-        queue[vTail++] = n;
-      } else if (dist[n] === nextD && vorOwner[n] !== curO) {
-        vorOwner[n] = -2;
+    if (r > 0 && !(b & 1)) {
+      const n = cur - BOARD_SIZE;
+      if (isContestedCell[n]) {
+        if (dist[n] > nextD) {
+          dist[n] = nextD;
+          vorOwner[n] = curO;
+          queue[vTail++] = n;
+        } else if (dist[n] === nextD && vorOwner[n] !== curO) {
+          vorOwner[n] = -2;
+        }
+      }
+    }
+    if (r < BOARD_SIZE - 1 && !(b & 2)) {
+      const n = cur + BOARD_SIZE;
+      if (isContestedCell[n]) {
+        if (dist[n] > nextD) {
+          dist[n] = nextD;
+          vorOwner[n] = curO;
+          queue[vTail++] = n;
+        } else if (dist[n] === nextD && vorOwner[n] !== curO) {
+          vorOwner[n] = -2;
+        }
+      }
+    }
+    if (c < BOARD_SIZE - 1 && !(b & 4)) {
+      const n = cur + 1;
+      if (isContestedCell[n]) {
+        if (dist[n] > nextD) {
+          dist[n] = nextD;
+          vorOwner[n] = curO;
+          queue[vTail++] = n;
+        } else if (dist[n] === nextD && vorOwner[n] !== curO) {
+          vorOwner[n] = -2;
+        }
+      }
+    }
+    if (c > 0 && !(b & 8)) {
+      const n = cur - 1;
+      if (isContestedCell[n]) {
+        if (dist[n] > nextD) {
+          dist[n] = nextD;
+          vorOwner[n] = curO;
+          queue[vTail++] = n;
+        } else if (dist[n] === nextD && vorOwner[n] !== curO) {
+          vorOwner[n] = -2;
+        }
       }
     }
   }

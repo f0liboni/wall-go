@@ -5,6 +5,14 @@ All notable changes to **Wall Go** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.0.1] - 2026-12-02
+
+### Performance
+- **Web Worker AI**: Moved AI initial placement and 2-ply turn search off the main thread (`ai.worker.ts` + `aiClient.ts` with automatic fallback) so animations and touch input stay responsive during AI turns.
+- **Faster Position Evaluation**: Removed per-cell array and string-splitting allocations inside `evaluatePosition` hot loops (`ai.ts`) and skipped redundant territory analysis in `commitState` outside wall placements.
+- **Reduced Re-renders on Touch & Timer Ticks**: Wrapped `Board` in `React.memo` and switched hover tracking to `onPointerEnter`/`onPointerLeave` filtered to `mouse` pointers, eliminating duplicate re-renders on every tablet tap.
+- **Lighter Mobile/Tablet GPU Rendering**: Replaced `filter: brightness(...)` transitions with lightweight background highlights, scoped `:hover` effects to `@media (hover: hover) and (pointer: fine)`, added `contain: layout style` and `will-change` on animated indicators, and simplified stacked gradients, shadows, and modal `backdrop-filter` on touch/tablet screens.
+
 ## [1.0.0] - 2026-11-30
 
 ### Added
@@ -25,4 +33,5 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Synchronized `package-lock.json` with `package.json` for clean `npm ci` installs on Cloudflare Pages (`npm@10.9.2` / Node 24).
 - Excluded TypeScript `.tsbuildinfo` cache artifacts from version control.
 
+[1.0.1]: https://github.com/f0liboni/wall-go/compare/v1.0.0...v1.0.1
 [1.0.0]: https://github.com/f0liboni/wall-go/releases/tag/v1.0.0

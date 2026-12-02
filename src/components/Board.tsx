@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { memo, useEffect, useMemo, useState } from 'react';
 import {
   COL_LABELS,
   ROW_LABELS,
@@ -44,7 +44,9 @@ interface BoardProps {
   onBreakWallClick: (piece: Piece, wall: WallEdge) => void;
 }
 
-export const Board: React.FC<BoardProps> = ({
+const GRID_INDICES = Array.from({ length: BOARD_SIZE * 2 - 1 }, (_, i) => i);
+
+export const Board: React.FC<BoardProps> = memo(({
   state,
   t,
   regions,
@@ -63,6 +65,11 @@ export const Board: React.FC<BoardProps> = ({
 }) => {
   const [hoveredCell, setHoveredCell] = useState<Coord | null>(null);
   const [hoveredWallKey, setHoveredWallKey] = useState<string | null>(null);
+
+  useEffect(() => {
+    setHoveredCell(null);
+    setHoveredWallKey(null);
+  }, [subPhase, isHumanTurn]);
 
   const cellRegionMap = useMemo(() => buildCellRegionMap(regions), [regions]);
 
@@ -129,12 +136,6 @@ export const Board: React.FC<BoardProps> = ({
 
   // Renderizamos uma grade CSS 13x13 onde índices pares = casas (0..6 -> 0,2,4,6,8,10,12)
   // e índices ímpares = canais de parede (horizontais, verticais e interseções/pilares).
-  const gridIndices = useMemo(() => {
-    const arr: number[] = [];
-    for (let i = 0; i < BOARD_SIZE * 2 - 1; i++) arr.push(i);
-    return arr;
-  }, []);
-
   return (
     <div className="board-shell">
       {/* Coordenadas superiores (A-G) */}
@@ -162,8 +163,8 @@ export const Board: React.FC<BoardProps> = ({
           role="grid"
           aria-label={t.boardAria}
         >
-          {gridIndices.map((gr) =>
-            gridIndices.map((gc) => {
+          {GRID_INDICES.map((gr) =>
+            GRID_INDICES.map((gc) => {
               const isCellRow = gr % 2 === 0;
               const isCellCol = gc % 2 === 0;
 
@@ -243,12 +244,17 @@ export const Board: React.FC<BoardProps> = ({
                       ['--active-color' as string]: activeTheme.primary,
                       ['--active-glow' as string]: activeTheme.glow,
                     }}
-                    onMouseEnter={() => setHoveredCell(coord)}
-                    onMouseLeave={() =>
+                    onPointerEnter={(e) => {
+                      if (e.pointerType === 'mouse' && (isSetupPlaceable || isReachable)) {
+                        setHoveredCell(coord);
+                      }
+                    }}
+                    onPointerLeave={(e) => {
+                      if (e.pointerType !== 'mouse') return;
                       setHoveredCell((prev) =>
                         prev && sameCoord(prev, coord) ? null : prev,
-                      )
-                    }
+                      );
+                    }}
                     onClick={() => onCellClick(coord)}
                     aria-label={t.cellAria(`${COL_LABELS[col]}${ROW_LABELS[row]}`)}
                   >
@@ -354,12 +360,15 @@ export const Board: React.FC<BoardProps> = ({
                     ]
                       .filter(Boolean)
                       .join(' ')}
-                    onMouseEnter={() => {
-                      if (isPlaceable || breakEntry) setHoveredWallKey(wKey);
+                    onPointerEnter={(e) => {
+                      if (e.pointerType === 'mouse' && (isPlaceable || breakEntry)) {
+                        setHoveredWallKey(wKey);
+                      }
                     }}
-                    onMouseLeave={() =>
-                      setHoveredWallKey((prev) => (prev === wKey ? null : prev))
-                    }
+                    onPointerLeave={(e) => {
+                      if (e.pointerType !== 'mouse') return;
+                      setHoveredWallKey((prev) => (prev === wKey ? null : prev));
+                    }}
                     onClick={() => {
                       if (isPlaceable) onWallClick(edge);
                       else if (breakEntry)
@@ -445,12 +454,15 @@ export const Board: React.FC<BoardProps> = ({
                     ]
                       .filter(Boolean)
                       .join(' ')}
-                    onMouseEnter={() => {
-                      if (isPlaceable || breakEntry) setHoveredWallKey(wKey);
+                    onPointerEnter={(e) => {
+                      if (e.pointerType === 'mouse' && (isPlaceable || breakEntry)) {
+                        setHoveredWallKey(wKey);
+                      }
                     }}
-                    onMouseLeave={() =>
-                      setHoveredWallKey((prev) => (prev === wKey ? null : prev))
-                    }
+                    onPointerLeave={(e) => {
+                      if (e.pointerType !== 'mouse') return;
+                      setHoveredWallKey((prev) => (prev === wKey ? null : prev));
+                    }}
                     onClick={() => {
                       if (isPlaceable) onWallClick(edge);
                       else if (breakEntry)
@@ -520,4 +532,4 @@ export const Board: React.FC<BoardProps> = ({
       </div>
     </div>
   );
-};
+});
